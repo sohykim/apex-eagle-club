@@ -1,11 +1,12 @@
 # Changelog
 
-All notable updates to **Apex Eagle Lab (정수리 독수리 연구소)** since the first prototype.
+All notable updates to **Apex Eagle Club (정수리 독수리 연구소)** since the first prototype.
 Newest first.
 
 ---
 
 ## v3.1 · Crown Farm
+- 🏷 **English name is now Apex Eagle Club**: the English title, welcome message, lab poster and developer bio now say Apex Eagle Club. The Korean name stays 정수리 독수리 연구소.
 - 🌼 **New room: Crown Farm (정수리 농장)**: an open room for everyone (no invite code, up to 48), reached from the lobby. A Jeju-style wall of loosely stacked black basalt stones runs all the way around it. Inside are a tall cornfield with a scarecrow, a striped tulip bed, sunflower fields, a veggie patch with big vegetables, a red tractor and a waist-high rapeseed field at the back. A high-resolution sky follows the time of day: fluffy clouds by day, a glowing sunset, and a starry night with a crescent moon. Tap the "Happy Crown Farm" sign at the gate and confirm to go back to the lobby.
 - 🐄 **Grazing livestock instead of desks**: on the farm you're one of ten chubby animals with no clothes, just a coloured collar and a big shiny gold bell: spotted calf (covered in black Holstein patches, even on its legs and neck), brown cow, alpaca, sheep, black sheep, goat, donkey, horse, pig and chicken. The sheep and alpacas are fluffballs, and the chicken walks on two legs. Six animals stand in a ring around each of eight big hay or grass piles. While you focus, they lower their heads to the middle, crown to crown, and munch. On a break, they lift their heads and look around. Name tags sit above their heads. Your farm animal is saved separately from your lab character, and glasses aren't offered on the farm.
 - 🥕 **Veggie patch snacks**: on a break, tap the veggie patch and your animal walks over to one of its seven rows. Tap any vegetable to eat it: it hops into your animal's mouth with a "nom nom" bubble and grows back after 2 minutes. You can't go to the patch while focusing.
