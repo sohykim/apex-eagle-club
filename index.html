@@ -3846,6 +3846,17 @@ authForm.addEventListener('submit', async e => {
   finally { btn.disabled = false; }
 });
 let handledUid = null, signingUp = false, loginNick = '';
+let removedSub = null;
+let kicking = false;
+async function kickRemoved() {
+  if (kicking) return; kicking = true;
+  if (removedSub) { removedSub(); removedSub = null; }
+  [ATT_LS, 'jsdsr-profile', 'jsdsr-rooms', LIVE_LS].forEach(k => { try { localStorage.removeItem(k); } catch {} });
+  try { sessionStorage.clear(); } catch {}
+  await popup({ title: $tt('계정이 삭제됐어요', 'Account deleted'), text: $tt('개발자가 이 계정을 삭제했어요. 새로 가입해서 다시 들어올 수 있어요.', 'The developer deleted this account. You can sign up again to come back.'), yes: $tt('확인', 'OK') }).catch(() => {});
+  await FB.signOut().catch(() => {}); kicking = false; // 로그인 화면으로 (onAuthStateChanged가 처리)
+  if (ROOM) leaveToLobby();
+}
 async function handleUser(user, isNew) {
   if (!user) {
     myUid = null; handledUid = null; auth.ok = false; auth.isDev = false; auth.acct = null;
@@ -3853,6 +3864,8 @@ async function handleUser(user, isNew) {
   }
   if (handledUid === user.uid) return; handledUid = user.uid;
   myUid = user.uid; auth.isDev = !!OWNER_UID && user.uid === OWNER_UID;
+  // 개발자가 지운 계정이면 아무것도 다시 만들지 않고 바로 로그아웃
+  if (db) { try { const rm = await db.doc('removed/' + myUid).get(); if (rm.exists) { kickRemoved(); return; } } catch {} }
   let prof = null;
   const PSS = 'jsdsr-prof-' + myUid;
   try { const c = JSON.parse(sessionStorage.getItem(PSS) || 'null'); if (c && Date.now() - c.at < 30 * 60000) prof = c.v; } catch {}
@@ -3875,6 +3888,8 @@ async function handleUser(user, isNew) {
   if (own(KINDS, prof.kind)) me.kind = prof.kind; if (own(FARM_KINDS, prof.fk)) me.fk = prof.fk; if (Number.isInteger(prof.color) && prof.color >= 0 && prof.color < COLORS.length) me.color = prof.color; if (typeof prof.gl === 'boolean') me.gl = prof.gl;
   saveProfile();
   loadFeedback();
+  // 개발자가 이 계정을 지웠으면 바로 로그아웃 (접속 중에 지워져도 마찬가지)
+  if (removedSub) removedSub(); removedSub = db ? db.doc('removed/' + myUid).onSnapshot(sn => { if (sn.exists) kickRemoved(); }, () => {}) : null;
   publishName(); closeAuth(); claimSession(); startFriends(); loadStats(); setTimeout(sweepRooms, 8000);
   toast(isNew || pendingSignup ? $tt(`환영해요, ${me.name} 님! 계정을 만들었어요.`, `Welcome, ${me.name}! Your account is ready.`) : $tt(`${me.name} 님, 어서 오세요.`, `Welcome back, ${me.name}.`));
   if (isNew || pendingSignup) lsSet('jsdsr-onboard', myUid);
@@ -4542,6 +4557,20 @@ function renderJourney(full) {
   }
   if (auth.isDev) { renderMembers(); renderVip(); }
 }
+// 개발자 권한으로 계정 완전 삭제: 기록·별명·로그인 잠금을 모두 지우고, 그 계정은 다음 접속 때 바로 로그아웃돼요
+async function devDeleteAccount(id, nick) {
+  if (!auth.isDev || !db || id === myUid) throw new Error('not allowed');
+  await db.doc('removed/' + id).set({ at: Date.now(), nick: nick || '' }); // 먼저 표시: 지금 접속 중이면 바로 쫓겨나요
+  const logins = await db.query('logins', 'uid', '==', id).get();
+  const jobs = logins.docs.map(d => db.doc('logins/' + d.id).delete());
+  if (nick) jobs.push(db.doc('logins/' + nickKey(nick)).get().then(sn => sn.exists && sn.data().uid === id ? db.doc('logins/' + nickKey(nick)).delete() : null));
+  for (const c of ['names', 'profiles', 'stats', 'status', 'att', 'chat', 'feedback', 'vipReq']) jobs.push(db.doc(c + '/' + id).delete());
+  for (const lib of ['main', 'lib99', ...Array.from({ length: 9 }, (_, i) => 'lib' + (i + 2))]) for (const c of ['att', 'chat']) jobs.push(db.doc(`library/${lib}/${c}/${id}`).delete().catch(() => {}));
+  const fr = await db.query('friendships', 'members', 'array-contains', id).get();
+  fr.docs.forEach(d => jobs.push(db.doc('friendships/' + d.id).delete()));
+  const res = await Promise.allSettled(jobs);
+  if (res.some(r => r.status === 'rejected')) throw new Error('partial');
+}
 function renderMembers() {
   const ul = document.getElementById('memberList'); ul.textContent = '';
   if (!allNamesAt) { loadAllNames(); }
@@ -4549,12 +4578,12 @@ function renderMembers() {
   if (!rows.length) { ul.appendChild(el('li', '', $t('아직 다른 회원이 없어요.'))); return; }
   for (const [id, v] of rows) {
     const li = el('li'); const nm = el('span', '', (v.cc ? flag(v.cc) + ' ' : '') + v.nick); if (v.since) nm.appendChild(el('small', '', new Date(v.since).toLocaleDateString('ko-KR') + $t(' 가입')));
-    const b = el('button', 'btn small danger', $t('기록 삭제')); b.type = 'button';
+    const b = el('button', 'btn small danger', $tt('계정 삭제', 'Delete account')); b.type = 'button';
     b.addEventListener('click', async () => {
-      if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = $t('정말 삭제'); return; }
+      if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = $tt('정말 완전 삭제', 'Really delete'); return; }
       b.disabled = true;
-      try { await Promise.all([db.doc('att/' + id).delete(), db.doc('chat/' + id).delete(), db.doc('names/' + id).delete()]); msg2('devMsg', $tt(`${v.nick} 님의 출석·채팅 기록과 별명을 지웠어요.`, `Deleted ${v.nick}'s attendance, chat and nickname.`), true); }
-      catch { msg2('devMsg', $t('지우지 못했어요. 잠시 뒤 다시 해 주세요.')); b.disabled = false; }
+      try { await devDeleteAccount(id, v.nick); allNames.delete(id); li.remove(); msg2('devMsg', $tt(`${v.nick} 님의 계정을 완전히 지웠어요. 이제 이 별명을 다른 사람이 쓸 수 있어요.`, `Deleted ${v.nick}'s account. The nickname is free again.`), true); }
+      catch (err) { console.warn(err); msg2('devMsg', $tt('일부를 지우지 못했어요. Firestore 규칙을 새 버전으로 바꿨는지 확인해 주세요.', 'Some parts could not be deleted. Check that the new Firestore rules are published.')); b.disabled = false; }
     });
     li.append(nm, b); ul.appendChild(li);
   }
