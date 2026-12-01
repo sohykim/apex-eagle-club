@@ -13,6 +13,7 @@ No install, no email. It works in your browser on a laptop or a phone, in landsc
 ## 🆕 Update (v3.1)
 
 <Graze and focus!> farm is now available. 
+![Lab view](sources/og-image-2.png)
 ![Lab view](sources/farm-1.png)
 
 Choose your favourite farm animal, graze together with your friends.
